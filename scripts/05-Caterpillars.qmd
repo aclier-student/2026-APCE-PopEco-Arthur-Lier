@@ -1,0 +1,80 @@
+---
+title: "Untitled"
+format: html
+---
+
+
+```{r}
+# include the setup file 
+source(here::here("scripts","01-setup.R"))
+
+
+gsheets_auth()  # you can put: email="c.both@rug.nl"
+
+
+data<-read_gsdb("https://docs.google.com/spreadsheets/d/1CMcTfRTuOd4h3bQwipNDYxSAb3xAS_VGk-3cm__uLtU/edit?gid=0#gid=0")
+```
+
+
+Plan:
+1. Peak date based on budburst date and average temperature
+2. Budburst date based on temperature
+
+
+```{r}
+
+m1<-glmmTMB::glmmTMB(peak_date ~ (1|tree_id),family = gaussian(link = "identity") , data = data$fact_caterpillar)
+
+summary(m1)
+confint(m1)
+
+
+# Extract variance components
+var_components <- as.data.frame(glmmTMB::VarCorr(m1)$cond)
+print(var_components)
+names(var_components)
+
+# Random effect variance
+var_individual <- as.numeric(glmmTMB::VarCorr(m1)$cond$tree_id[1, 1])
+
+# Residual variance
+var_residual <- sigma(m1)^2
+
+# Calculate estimated repeatability
+Estimate_R_m1 <- var_individual / (var_individual + var_residual)
+Estimate_R_m1
+
+#Adjusted repeatability
+
+m2<-glmmTMB::glmmTMB(peak_date ~ (1|tree_id)+ (1|year),family = gaussian(link = "identity") , data = data$fact_caterpillar)
+
+summary(m2)
+confint(m2)
+
+
+# Extract variance components
+var_components <- as.data.frame(glmmTMB::VarCorr(m2)$cond)
+print(var_components)
+names(var_components)
+
+# Random effect variance
+var_individual <- as.numeric(glmmTMB::VarCorr(m2)$cond$tree_id[1, 1])
+
+# Residual variance
+var_residual <- sigma(m2)^2
+
+# Calculate estimated repeatability
+Adjusted_R_m2 <- var_individual / (var_individual + var_residual)
+Adjusted_R_m2
+```
+
+
+
+
+```{r}
+#Preliminary model for peak date
+m3<-glmmTMB::glmmTMB(peak_date ~ budburst_date + (1|tree_id)+ (1|year),family = gaussian(link = "identity") , data = data$fact_caterpillar)
+
+summary(m3)
+confint(m3)
+```
