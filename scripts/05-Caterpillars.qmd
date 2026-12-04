@@ -17,8 +17,10 @@ data<-read_gsdb("https://docs.google.com/spreadsheets/d/1CMcTfRTuOd4h3bQwipNDYxS
 
 
 Plan:
-1. Peak date based on budburst date and average temperature
-2. Budburst date based on temperature
+1. Peak date based on budburst date and average temperature within years?
+2. Peak date based on budburst date and average temperature between years?
+3. Budburst date based on temperature? within years?
+4. Budburst date based on temperature? between years?
 
 
 ```{r}
@@ -41,8 +43,8 @@ var_individual <- as.numeric(glmmTMB::VarCorr(m1)$cond$tree_id[1, 1])
 var_residual <- sigma(m1)^2
 
 # Calculate estimated repeatability
-Estimate_R_m1 <- var_individual / (var_individual + var_residual)
-Estimate_R_m1
+R_ind_m1 <- var_individual / (var_individual + var_residual)
+R_ind_m1
 
 #Adjusted repeatability
 
@@ -59,22 +61,74 @@ names(var_components)
 
 # Random effect variance
 var_individual <- as.numeric(glmmTMB::VarCorr(m2)$cond$tree_id[1, 1])
+var_year <- as.numeric(glmmTMB::VarCorr(m2)$cond$year[1, 1])
 
 # Residual variance
 var_residual <- sigma(m2)^2
 
 # Calculate estimated repeatability
-Adjusted_R_m2 <- var_individual / (var_individual + var_residual)
-Adjusted_R_m2
+R_ind_m2 <- var_individual / (var_individual + var_residual+var_year)
+R_ind_m2
+
+R_yr_m2 <- var_year / (var_individual + var_residual+var_year)
+R_yr_m2
 ```
 
 
 
 
 ```{r}
-#Preliminary model for peak date
+#Preliminary model for peak date based on bud burst date
 m3<-glmmTMB::glmmTMB(peak_date ~ budburst_date + (1|tree_id)+ (1|year),family = gaussian(link = "identity") , data = data$fact_caterpillar)
 
 summary(m3)
 confint(m3)
+
+# Extract variance components
+var_components <- as.data.frame(glmmTMB::VarCorr(m3)$cond)
+print(var_components)
+names(var_components)
+
+# Random effect variance
+var_individual <- as.numeric(glmmTMB::VarCorr(m3)$cond$tree_id[1, 1])
+var_year <- as.numeric(glmmTMB::VarCorr(m3)$cond$year[1, 1])
+
+# Residual variance
+var_residual <- sigma(m3)^2
+
+# Calculate estimated repeatability
+R_ind_m3 <- var_individual / (var_individual + var_residual+var_year)
+R_ind_m3
+
+    R_yr_m3 <- var_year / (var_individual + var_residual+var_year)
+R_yr_m3
+
+
+```
+
+
+```{r}
+#Final: Between- and within individual
+
+
+
+# Center annual density per individual
+data$fact_caterpillar <- data$fact_caterpillar |>
+  dplyr::group_by(tree_id) |>
+  dplyr::mutate(
+    avgBudBurst = mean(budburst_date, na.rm = TRUE),
+    BudBurst_cen = budburst_date - avgBudBurst
+  ) |>
+  dplyr::ungroup()
+
+
+# Model with BudBurst_cen (within-individual effect) and avgBudBurst (between-individual effect)
+
+m4<-glmmTMB::glmmTMB(peak_date ~ BudBurst_cen + avgBudBurst + (1|tree_id)+ (1|year),family = gaussian(link = "identity") , data = data$fact_caterpillar)
+
+summary(m4)
+confint(m4)
+
+
+
 ```
